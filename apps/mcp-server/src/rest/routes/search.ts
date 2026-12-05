@@ -3,11 +3,14 @@ import { MemorySearchInput } from "@contextvault/schemas";
 import { searchMemories } from "../../mcp/tools/memorySearch.js";
 import { logger } from "../../lib/logger.js";
 import { withEvent } from "../../lib/withEvent.js";
+import { forbidIfOutOfScope } from "../scope.js";
 
 const search = new Hono();
 
 search.post("/", async (c) => {
   const body = await c.req.json();
+  const denied = forbidIfOutOfScope(c, body?.userId);
+  if (denied) return denied;
 
   try {
     const parsed = MemorySearchInput.parse(body);

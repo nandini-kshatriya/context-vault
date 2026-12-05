@@ -22,6 +22,7 @@ import { buildContext } from "./tools/contextBuild.js";
 import { analyticsSummary } from "./tools/analyticsSummary.js";
 import { emitEvent } from "../lib/events.js";
 import { logger } from "../lib/logger.js";
+import { mcpAuthStorage, scopeError } from "../lib/authContext.js";
 
 export function createMcpServer() {
   const server = new McpServer({
@@ -46,6 +47,15 @@ export function createMcpServer() {
         typeof input?.userId === "string" ? (input.userId as string) : undefined;
 
       try {
+        // If the MCP caller sent a "user" API key, it may only act on its
+        // own userId. (No key = open demo mode, nothing to enforce.)
+        const auth = mcpAuthStorage.getStore();
+        if (auth?.role === "user" && input && input.userId === undefined) {
+          input = { ...input, userId: auth.userId };
+        }
+        const denied = scopeError(auth, typeof input?.userId === "string" ? input.userId : undefined);
+        if (denied) throw new Error(denied);
+
         const result = await handler(input);
         await emitEvent({
           toolName: name,

@@ -18,6 +18,19 @@ const EnvSchema = z.object({
   NODE_ENV: z
     .enum(["development", "production", "test"])
     .default("development"),
+  // Off by default so MCP clients that connect without auth (e.g. a Claude
+  // Desktop custom connector set to "None") keep working. Set to "true" to
+  // require an API key on /mcp as well.
+  MCP_REQUIRE_API_KEY: z
+    .enum(["true", "false"])
+    .default("false")
+    .transform((val) => val === "true"),
+  // The mcp:events stream is trimmed to this many entries on every write,
+  // so it can't grow forever.
+  EVENT_STREAM_MAXLEN: z
+    .string()
+    .default("10000")
+    .transform((val) => parseInt(val, 10)),
 });
 
 const parsed = EnvSchema.safeParse(process.env);

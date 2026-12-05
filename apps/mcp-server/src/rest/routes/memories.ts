@@ -6,6 +6,7 @@ import { updateMemory } from "../../mcp/tools/memoryUpdate.js";
 import { deleteMemory } from "../../mcp/tools/memoryDelete.js";
 import { logger } from "../../lib/logger.js";
 import { withEvent } from "../../lib/withEvent.js";
+import { forbidIfOutOfScope } from "../scope.js";
 
 const memories = new Hono();
 
@@ -14,6 +15,8 @@ memories.get("/", async (c) => {
   const page = Number(c.req.query("page") ?? "1");
   const pageSize = Number(c.req.query("pageSize") ?? "20");
   if (!userId) return c.json({ error: "userId is required" }, 400);
+  const denied = forbidIfOutOfScope(c, userId);
+  if (denied) return denied;
 
   try {
     const result = await withEvent("memory_list", userId, () =>
@@ -30,6 +33,8 @@ memories.get("/:id", async (c) => {
   const id = c.req.param("id");
   const userId = c.req.query("userId");
   if (!userId) return c.json({ error: "userId is required" }, 400);
+  const denied = forbidIfOutOfScope(c, userId);
+  if (denied) return denied;
 
   try {
     const parsed = MemoryRetrieveInput.parse({ id, userId });
@@ -44,6 +49,8 @@ memories.get("/:id", async (c) => {
 memories.patch("/:id", async (c) => {
   const id = c.req.param("id");
   const body = await c.req.json();
+  const denied = forbidIfOutOfScope(c, body?.userId);
+  if (denied) return denied;
 
   try {
     const parsed = MemoryUpdateInput.parse({ id, ...body });
@@ -59,6 +66,8 @@ memories.delete("/:id", async (c) => {
   const id = c.req.param("id");
   const userId = c.req.query("userId");
   if (!userId) return c.json({ error: "userId is required" }, 400);
+  const denied = forbidIfOutOfScope(c, userId);
+  if (denied) return denied;
 
   try {
     const parsed = MemoryDeleteInput.parse({ id, userId });

@@ -1,25 +1,39 @@
 import { randomBytes, createHash } from "node:crypto";
 import { redis } from "./redis.js";
+import type { AuthInfo } from "./authContext.js";
 
-function hashKey(key: string): string {
+export function hashKey(key: string): string {
   return createHash("sha256").update(key).digest("hex");
 }
 
-export async function generateApiKey(userId: string): Promise<string> {
+/**
+ * Creates a new API key. Only the SHA-256 hash is stored; the raw key is
+ * returned once and never saved anywhere.
+ * role "user"  -> the key can only access `userId`'s data (the default)
+ * role "admin" -> the key can access any userId (for the operator dashboard)
+ */
+export async function generateApiKey(
+  userId: string,
+  role: AuthInfo["role"] = "user"
+): Promise<string> {
   const rawKey = `cv_${randomBytes(24).toString("hex")}`;
   const hash = hashKey(rawKey);
 
   await redis.hset(`apikey:${hash}`, {
     userId,
+    role,
     createdAt: Date.now(),
   });
 
-  return rawKey; // shown to the caller once; only the hash is ever stored
+  return rawKey;
 }
 
-export async function verifyApiKey(rawKey: string): Promise<{ userId: string } | null> {
+export async function verifyApiKey(rawKey: string): Promise<AuthInfo | null> {
   const hash = hashKey(rawKey);
   const record = await redis.hgetall<Record<string, string>>(`apikey:${hash}`);
   if (!record || !record.userId) return null;
-  return { userId: record.userId };
+  // Keys created before roles existed have no role field. They are treated
+  // as operator (admin) keys so the existing dashboard key keeps working.
+  const role: AuthInfo["role"] = record.role === "user" ? "user" : "admin";
+  return { userId: String(record.userId), role };
 }

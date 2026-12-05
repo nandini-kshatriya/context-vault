@@ -5,8 +5,7 @@ import { env } from "../../lib/env.js";
 /**
  * Requires a valid `Authorization: Bearer <key>` header on every /api/* route.
  * In development, requests are allowed through without a key so local dashboard
- * testing keeps working without extra setup — this must be tightened before
- * any real deployment (see README "Security" section).
+ * testing keeps working without extra setup.
  */
 export const requireApiKey: MiddlewareHandler = async (c, next) => {
   if (env.NODE_ENV === "development") {
@@ -25,6 +24,7 @@ export const requireApiKey: MiddlewareHandler = async (c, next) => {
     return c.json({ error: "Invalid API key" }, 401);
   }
 
+  c.set("auth", result);
   c.set("authUserId", result.userId);
   await next();
 };
